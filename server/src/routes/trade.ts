@@ -140,6 +140,7 @@ router.post('/request-demo', authenticate, async (req: Request, res: Response): 
 // GET /api/v1/trade/demo-account
 router.get('/demo-account', authenticate, async (req: Request, res: Response): Promise<void> => {
     try {
+        console.log('[DEBUG] Fetching demo status for user id:', req.user?.id);
         const result = await query(
             'SELECT mt5_login, server_name, balance, created_at FROM demo_accounts WHERE user_id = ? AND is_active = TRUE LIMIT 1',
             [req.user!.id]

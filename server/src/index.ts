@@ -31,7 +31,10 @@ app.use('/api/v1/auth', authRoutes);
 app.use('/api/v1/trading', tradingRoutes);
 app.use('/api/v1/market', marketRoutes);
 app.use('/api/v1/admin', adminRoutes);
-app.use('/api/v1/trade', tradeRoutes);
+app.use('/api/v1/trade', (req, res, next) => {
+  console.log('[DEBUG INDEX] Incoming request to /api/v1/trade:', req.method, req.url);
+  next();
+}, tradeRoutes);
 
 // Health check
 app.get('/api/health', (_req, res) => {

@@ -25,10 +25,12 @@ export default function TradingDesk() {
 
   const fetchDemoStatus = async () => {
     try {
+      console.log('[DEBUG] Calling /trade/demo-account...');
       const res = await api.get('/trade/demo-account');
+      console.log('[DEBUG] Response:', res.data);
       setDemoAccount(res.data);
-    } catch (err) {
-      console.error('Failed to fetch demo status');
+    } catch (err: any) {
+      console.error('Failed to fetch demo status', err.response?.status, err.message);
     } finally {
       setLoadingDemo(false);
     }

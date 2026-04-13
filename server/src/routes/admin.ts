@@ -23,7 +23,7 @@ router.get('/kyc-pending', authenticate, authorize('ADMIN'), async (req: Request
   try {
     const result = await query(
       `SELECT u.id, u.email, u.first_name, u.last_name, u.company_name, u.kyc_status, u.created_at,
-              JSON_ARRAYAGG(JSON_OBJECT('id', kd.id, 'type', kd.document_type, 'url', kd.file_url, 'status', kd.status)) as documents
+              GROUP_CONCAT(kd.id) as doc_ids
        FROM users u
        LEFT JOIN kyc_documents kd ON u.id = kd.user_id
        WHERE u.kyc_status = 'PENDING'
