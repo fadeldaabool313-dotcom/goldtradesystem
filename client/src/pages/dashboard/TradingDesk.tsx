@@ -3,7 +3,8 @@ import GoldChart from '../../components/chart/GoldChart';
 import OrderPanel from '../../components/trading/OrderPanel';
 import PositionsTable from '../../components/trading/PositionsTable';
 import { getSocket } from '../../services/socket';
-import { TrendingUp, TrendingDown, Activity, DollarSign } from 'lucide-react';
+import { TrendingUp, TrendingDown, Activity, DollarSign, Shield } from 'lucide-react';
+import toast from 'react-hot-toast';
 
 interface Tick {
   bid: number;
@@ -15,16 +16,43 @@ export default function TradingDesk() {
   const [tick, setTick] = useState<Tick | null>(null);
   const [prevPrice, setPrevPrice] = useState<number | null>(null);
   const [refreshPositions, setRefreshPositions] = useState(0);
+  const [demoAccount, setDemoAccount] = useState<any>(null);
+  const [loadingDemo, setLoadingDemo] = useState(true);
+
+  useEffect(() => {
+    fetchDemoStatus();
+  }, []);
+
+  const fetchDemoStatus = async () => {
+    try {
+      const res = await api.get('/trade/demo-account');
+      setDemoAccount(res.data);
+    } catch (err) {
+      console.error('Failed to fetch demo status');
+    } finally {
+      setLoadingDemo(false);
+    }
+  };
+
+  const openDemoAccount = async () => {
+    try {
+      await api.post('/trade/request-demo');
+      toast.success('MT5 Demo Account Assigned!');
+      fetchDemoStatus();
+    } catch (err: any) {
+      toast.error(err.response?.data?.error || 'Failed to open demo account');
+    }
+  };
 
   useEffect(() => {
     const socket = getSocket();
-    socket.on('tick', (data: Tick) => {
+    socket.on('XAUUSD_TICK', (data: Tick) => {
       setTick(prev => {
         if (prev) setPrevPrice((prev.bid + prev.ask) / 2);
         return data;
       });
     });
-    return () => { socket.off('tick'); };
+    return () => { socket.off('XAUUSD_TICK'); };
   }, []);
 
   const mid = tick ? (tick.bid + tick.ask) / 2 : null;
@@ -87,10 +115,28 @@ export default function TradingDesk() {
 
         {/* Right panel — order entry */}
         <div className="min-h-[400px]">
-          <OrderPanel
-            currentPrice={mid}
-            onOrderPlaced={() => setRefreshPositions(n => n + 1)}
-          />
+          {!demoAccount && !loadingDemo ? (
+            <div className="glass-panel p-6 h-full flex flex-col items-center justify-center text-center gap-4">
+              <div className="w-16 h-16 rounded-full bg-gold-500/10 flex items-center justify-center">
+                <Shield className="w-8 h-8 text-gold-500" />
+              </div>
+              <div>
+                <h3 className="text-lg font-bold text-white">No MT5 Demo Linked</h3>
+                <p className="text-sm text-slate-500 mt-1">Open an automatic demo account to start trading XAUUSD in real-time.</p>
+              </div>
+              <button 
+                onClick={openDemoAccount}
+                className="btn-gold w-full mt-2"
+              >
+                Open Demo Account
+              </button>
+            </div>
+          ) : (
+            <OrderPanel
+              currentPrice={mid}
+              onOrderPlaced={() => setRefreshPositions(n => n + 1)}
+            />
+          )}
         </div>
       </div>
 

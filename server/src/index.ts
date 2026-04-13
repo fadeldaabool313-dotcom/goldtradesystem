@@ -7,6 +7,7 @@ import authRoutes from './routes/auth.js';
 import tradingRoutes from './routes/trading.js';
 import marketRoutes from './routes/market.js';
 import adminRoutes from './routes/admin.js';
+import tradeRoutes from './routes/trade.js';
 import { startPriceStream, subscribe, generateHistoricalCandles, getCurrentPrice } from './services/mt5Service.js';
 
 const app = express();
@@ -30,10 +31,22 @@ app.use('/api/v1/auth', authRoutes);
 app.use('/api/v1/trading', tradingRoutes);
 app.use('/api/v1/market', marketRoutes);
 app.use('/api/v1/admin', adminRoutes);
+app.use('/api/v1/trade', tradeRoutes);
 
 // Health check
 app.get('/api/health', (_req, res) => {
   res.json({ status: 'ok', timestamp: new Date().toISOString() });
+});
+
+// Internal endpoint for MT5 bridge ticks
+app.post('/api/v1/internal/tick', (req, res) => {
+  const tick = req.body;
+  // tick: { symbol, bid, ask, last, volume, time_msc }
+  io.emit('XAUUSD_TICK', {
+    ...tick,
+    timestamp: tick.time_msc || Date.now(),
+  });
+  res.sendStatus(200);
 });
 
 // REST endpoint for historical candles

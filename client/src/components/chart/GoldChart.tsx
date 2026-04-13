@@ -122,8 +122,8 @@ export default function GoldChart() {
   useEffect(() => {
     const socket = getSocket();
 
-    socket.on('tick', (tick: { bid: number; ask: number; timestamp: number }) => {
-      const mid = (tick.bid + tick.ask) / 2;
+    socket.on('XAUUSD_TICK', (tick: { bid: number; ask: number; last?: number; timestamp: number }) => {
+      const mid = tick.last || (tick.bid + tick.ask) / 2;
       const nowSec = Math.floor(tick.timestamp / 1000);
       const tf = timeframe;
       const barTime = nowSec - (nowSec % tf);
@@ -166,7 +166,7 @@ export default function GoldChart() {
       }
     });
 
-    return () => { socket.off('tick'); };
+    return () => { socket.off('XAUUSD_TICK'); };
   }, [timeframe]);
 
   return (

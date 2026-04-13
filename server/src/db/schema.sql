@@ -3,6 +3,9 @@
 SET FOREIGN_KEY_CHECKS = 0;
 
 -- Drop existing tables to allow clean recreation
+DROP TABLE IF EXISTS account_requests;
+DROP TABLE IF EXISTS live_trades;
+DROP TABLE IF EXISTS demo_accounts;
 DROP TABLE IF EXISTS notifications;
 DROP TABLE IF EXISTS price_cache;
 DROP TABLE IF EXISTS due_logs;
@@ -149,6 +152,49 @@ CREATE TABLE notifications (
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 
+-- Demo Accounts
+CREATE TABLE demo_accounts (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    mt5_login BIGINT NOT NULL,
+    mt5_password VARCHAR(255) NOT NULL,
+    server_name VARCHAR(100) DEFAULT 'MetaQuotes-Demo',
+    balance DECIMAL(14,2) DEFAULT 10000.00,
+    is_active BOOLEAN DEFAULT TRUE,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+-- Live Trades (MT5 Execution)
+CREATE TABLE live_trades (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    demo_account_id INT NOT NULL,
+    mt5_ticket BIGINT,
+    symbol VARCHAR(20) DEFAULT 'XAUUSD',
+    type ENUM('BUY', 'SELL') NOT NULL,
+    volume DECIMAL(10,2) NOT NULL,
+    open_price DECIMAL(12,5) NOT NULL,
+    close_price DECIMAL(12,5),
+    sl DECIMAL(12,5),
+    tp DECIMAL(12,5),
+    profit DECIMAL(14,2) DEFAULT 0,
+    status ENUM('OPEN', 'CLOSED') DEFAULT 'OPEN',
+    open_time DATETIME DEFAULT CURRENT_TIMESTAMP,
+    close_time DATETIME,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (demo_account_id) REFERENCES demo_accounts(id) ON DELETE CASCADE
+);
+
+-- Account Requests
+CREATE TABLE account_requests (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    status ENUM('PENDING', 'APPROVED', 'REJECTED') DEFAULT 'PENDING',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
 -- Indexes
 CREATE INDEX idx_users_email ON users(email);
 CREATE INDEX idx_users_role ON users(role);
@@ -161,6 +207,10 @@ CREATE INDEX idx_trades_status ON trades(status);
 CREATE INDEX idx_due_logs_user ON due_logs(user_id);
 CREATE INDEX idx_price_cache_timestamp ON price_cache(timestamp DESC);
 CREATE INDEX idx_notifications_user ON notifications(user_id, is_read);
+CREATE INDEX idx_demo_user ON demo_accounts(user_id);
+CREATE INDEX idx_trades_live_user_status ON live_trades(user_id, status);
+CREATE INDEX idx_trades_mt5_ticket ON live_trades(mt5_ticket);
+CREATE INDEX idx_requests_user ON account_requests(user_id);
 
 -- ==========================================
 -- SEED DATA

@@ -113,4 +113,25 @@ router.get('/stats', authenticate, authorize('ADMIN'), async (req: Request, res:
   }
 });
 
+// GET /api/v1/admin/trades - Monitor all live trades
+router.get('/trades', authenticate, authorize('ADMIN'), async (req: Request, res: Response): Promise<void> => {
+  try {
+    const limit = parseInt(req.query.limit as string) || 50;
+    const offset = parseInt(req.query.offset as string) || 0;
+    
+    const result = await query(
+      `SELECT lt.*, u.email as user_email, u.first_name, u.last_name 
+       FROM live_trades lt
+       JOIN users u ON lt.user_id = u.id
+       ORDER BY lt.open_time DESC
+       LIMIT ? OFFSET ?`,
+      [limit, offset]
+    );
+    res.json(result.rows);
+  } catch (err) {
+    console.error('Admin trades fetch error:', err);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
 export default router;

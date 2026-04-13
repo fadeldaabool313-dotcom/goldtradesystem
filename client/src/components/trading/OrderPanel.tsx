@@ -21,16 +21,13 @@ export default function OrderPanel({ currentPrice, onOrderPlaced }: Props) {
     e.preventDefault();
     setLoading(true);
     try {
-      await api.post('/trading/order', {
-        symbol: 'XAUUSD',
-        side,
-        orderType,
+      const endpoint = side === 'BUY' ? '/trade/buy' : '/trade/sell';
+      await api.post(endpoint, {
         volume: parseFloat(volume),
-        price: orderType === 'LIMIT' ? parseFloat(price) : undefined,
         takeProfit: tp ? parseFloat(tp) : undefined,
         stopLoss: sl ? parseFloat(sl) : undefined,
       });
-      toast.success(`${side} order placed successfully!`);
+      toast.success(`${side} order executed on MT5!`);
       setTp(''); setSl(''); setPrice('');
       onOrderPlaced?.();
     } catch (err: any) {
