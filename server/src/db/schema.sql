@@ -178,10 +178,10 @@ CREATE TABLE live_trades (
     close_price DECIMAL(12,5),
     sl DECIMAL(12,5),
     tp DECIMAL(12,5),
-    profit DECIMAL(14,2) DEFAULT 0,
+    pnl DECIMAL(14,2) DEFAULT 0,
     status ENUM('OPEN', 'CLOSED') DEFAULT 'OPEN',
-    open_time DATETIME DEFAULT CURRENT_TIMESTAMP,
-    close_time DATETIME,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    closed_at DATETIME,
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
     FOREIGN KEY (demo_account_id) REFERENCES demo_accounts(id) ON DELETE CASCADE
 );

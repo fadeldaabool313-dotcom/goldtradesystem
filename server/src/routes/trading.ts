@@ -1,6 +1,9 @@
 import { Router, Request, Response } from 'express';
-import { query } from '../db/index.js';
+import { query, decrypt } from '../db/index.js';
 import { authenticate, authorize } from '../middleware/auth.js';
+import axios from 'axios';
+
+const PYTHON_BRIDGE_CLOSE_URL = "http://localhost:5001/close";
 
 const router = Router();
 
@@ -8,7 +11,7 @@ const router = Router();
 router.get('/positions', authenticate, async (req: Request, res: Response): Promise<void> => {
   try {
     const result = await query(
-      `SELECT * FROM trades WHERE user_id = $1 AND status = 'OPEN' ORDER BY opened_at DESC`,
+      `SELECT * FROM live_trades WHERE user_id = ? AND status = 'OPEN' ORDER BY created_at DESC`,
       [req.user!.id]
     );
     res.json(result.rows);
@@ -24,7 +27,7 @@ router.get('/history', authenticate, async (req: Request, res: Response): Promis
     const limit = parseInt(req.query.limit as string) || 50;
     const offset = parseInt(req.query.offset as string) || 0;
     const result = await query(
-      `SELECT * FROM trades WHERE user_id = ? ORDER BY opened_at DESC LIMIT ? OFFSET ?`,
+      `SELECT * FROM live_trades WHERE user_id = ? ORDER BY created_at DESC LIMIT ? OFFSET ?`,
       [req.user!.id, limit, offset]
     );
     res.json(result.rows);
@@ -89,25 +92,50 @@ router.put('/order/:id', authenticate, async (req: Request, res: Response): Prom
 // DELETE /api/v1/trading/order/:id - Close position
 router.delete('/order/:id', authenticate, async (req: Request, res: Response): Promise<void> => {
   try {
-    const closePrice = parseFloat(req.query.closePrice as string) || 2350.00;
-    const updateResult = await query(
-      `UPDATE trades SET status = 'CLOSED', close_price = ?, closed_at = NOW(),
-       pnl = CASE WHEN side = 'BUY' THEN (? - open_price) * volume * 100
-                   ELSE (open_price - ?) * volume * 100 END
-       WHERE id = ? AND user_id = ? AND status = 'OPEN'`,
-      [closePrice, closePrice, closePrice, req.params.id, req.user!.id]
+    // 1. Get trade and demo account details
+    const tradeResult = await query(
+      `SELECT t.*, d.mt5_login, d.mt5_password, d.server_name 
+       FROM live_trades t
+       JOIN demo_accounts d ON t.demo_account_id = d.id
+       WHERE t.id = ? AND t.user_id = ? AND t.status = 'OPEN'`,
+      [req.params.id, req.user!.id]
     );
 
-    if (updateResult.rowCount === 0) {
+    if (tradeResult.rows.length === 0) {
       res.status(404).json({ error: 'Trade not found or already closed' });
       return;
     }
 
-    const selectResult = await query(`SELECT * FROM trades WHERE id = ?`, [req.params.id]);
+    const trade = tradeResult.rows[0];
+    const decryptedPassword = decrypt(trade.mt5_password);
+
+    // 2. Call Python bridge to close the position on MT5
+    const bridgeRes = await axios.post(PYTHON_BRIDGE_CLOSE_URL, {
+      login: trade.mt5_login,
+      password: decryptedPassword,
+      server: trade.server_name,
+      ticket: trade.mt5_ticket,
+      symbol: trade.symbol
+    });
+
+    const closePrice = bridgeRes.data.close_price;
+
+    // 3. Update database
+    const updateResult = await query(
+      `UPDATE live_trades SET status = 'CLOSED', close_price = ?, closed_at = NOW(),
+       pnl = CASE WHEN type = 'BUY' THEN (? - open_price) * volume * 100
+                   ELSE (open_price - ?) * volume * 100 END
+       WHERE id = ?`,
+      [closePrice, closePrice, closePrice, req.params.id]
+    );
+
+    const selectResult = await query(`SELECT * FROM live_trades WHERE id = ?`, [req.params.id]);
     res.json(selectResult.rows[0]);
-  } catch (err) {
-    console.error('Close error:', err);
-    res.status(500).json({ error: 'Internal server error' });
+  } catch (err: any) {
+    console.error('Close error:', err.message);
+    res.status(err.response?.status || 500).json({ 
+      error: err.response?.data?.error || 'Failed to close MT5 trade' 
+    });
   }
 });
 

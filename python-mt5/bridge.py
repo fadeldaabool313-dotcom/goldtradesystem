@@ -47,8 +47,9 @@ def execute_trade():
     sl = data.get('sl')
     tp = data.get('tp')
 
+    # Login to the specified demo account
     if not mt5.initialize(login=int(login), password=password, server=server):
-        return jsonify({"error": f"Failed to login into MT5: {mt5.last_error()}"}), 400
+        return jsonify({"error": f"Failed to login to MT5 account {login}: {mt5.last_error()}"}), 400
 
     point = mt5.symbol_info(symbol).point
     price = mt5.symbol_info_tick(symbol).ask if action_type == 'BUY' else mt5.symbol_info_tick(symbol).bid
@@ -82,6 +83,78 @@ def execute_trade():
         "price": result.price,
         "volume": result.volume,
         "comment": "Success"
+    })
+
+@app.route('/close', methods=['POST'])
+def close_trade():
+    data = request.json
+    login = data.get('login')
+    password = data.get('password')
+    server = data.get('server')
+    ticket = int(data.get('ticket'))
+    symbol = data.get('symbol', SYMBOL)
+
+    if not mt5.initialize(login=int(login), password=password, server=server):
+        return jsonify({"error": f"Failed to login to MT5: {mt5.last_error()}"}), 400
+
+    # Get the open position by ticket
+    position = mt5.positions_get(ticket=ticket)
+    if not position:
+        return jsonify({"error": f"No open position with ticket {ticket}"}), 404
+
+    pos = position[0]
+
+    # Close by sending opposite direction trade
+    close_type = mt5.ORDER_TYPE_SELL if pos.type == mt5.ORDER_TYPE_BUY else mt5.ORDER_TYPE_BUY
+    close_price = mt5.symbol_info_tick(symbol).bid if close_type == mt5.ORDER_TYPE_SELL else mt5.symbol_info_tick(symbol).ask
+
+    request_data = {
+        "action": mt5.TRADE_ACTION_DEAL,
+        "symbol": symbol,
+        "volume": pos.volume,
+        "type": close_type,
+        "position": ticket,
+        "price": close_price,
+        "magic": 123456,
+        "comment": "Gold-Lock Close",
+        "type_time": mt5.ORDER_TIME_GTC,
+        "type_filling": mt5.ORDER_FILLING_IOC,
+    }
+
+    result = mt5.order_send(request_data)
+
+    if result.retcode != mt5.TRADE_RETCODE_DONE:
+        return jsonify({"error": f"Close failed: {result.comment} (code {result.retcode})"}), 400
+
+    return jsonify({
+        "ticket": result.order,
+        "close_price": result.price,
+        "volume": result.volume,
+        "comment": "Position closed"
+    })
+
+@app.route('/account', methods=['POST'])
+def get_account_info():
+    data = request.json
+    login = data.get('login')
+    password = data.get('password')
+    server = data.get('server')
+
+    if not mt5.initialize(login=int(login), password=password, server=server):
+        return jsonify({"error": f"Failed to login to MT5: {mt5.last_error()}"}), 400
+
+    account_info = mt5.account_info()
+    if account_info is None:
+        return jsonify({"error": "Failed to get account info"}), 400
+
+    info_dict = account_info._asdict()
+    return jsonify({
+        "balance": info_dict.get("balance"),
+        "equity": info_dict.get("equity"),
+        "margin": info_dict.get("margin"),
+        "margin_free": info_dict.get("margin_free"),
+        "margin_level": info_dict.get("margin_level"),
+        "currency": info_dict.get("currency")
     })
 
 if __name__ == "__main__":

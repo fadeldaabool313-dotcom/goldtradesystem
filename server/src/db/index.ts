@@ -12,14 +12,20 @@ export const pool = mysql.createPool({
 
 export async function query(text: string, params?: any[]) {
   // Convert Postgres $X placeholders to MySQL ? placeholders
-  const mysqlParams: any[] = [];
-  const mysqlText = text.replace(/\$(\d+)/g, (match, indexStr) => {
-    const origIndex = parseInt(indexStr) - 1;
-    if (params && params.length > origIndex) {
-      mysqlParams.push(params[origIndex]);
-    }
-    return '?';
-  });
+  let mysqlParams: any[] = [];
+  let mysqlText = text;
+
+  if (text.includes('$1')) {
+    mysqlText = text.replace(/\$(\d+)/g, (match, indexStr) => {
+      const origIndex = parseInt(indexStr) - 1;
+      if (params && params.length > origIndex) {
+        mysqlParams.push(params[origIndex]);
+      }
+      return '?';
+    });
+  } else {
+    mysqlParams = params || [];
+  }
 
   const start = Date.now();
   // Using query or execute. execute provides prepared statements underneath
@@ -49,14 +55,20 @@ export async function getClient() {
     ...connection,
     release: () => connection.release(),
     query: async (text: string, params?: unknown[]) => {
-       const mysqlParams: any[] = [];
-       const mysqlText = text.replace(/\$(\d+)/g, (match, indexStr) => {
-         const origIndex = parseInt(indexStr) - 1;
-         if (params && params.length > origIndex) {
-           mysqlParams.push(params[origIndex]);
-         }
-         return '?';
-       });
+       let mysqlParams: any[] = [];
+       let mysqlText = text;
+
+       if (text.includes('$1')) {
+         mysqlText = text.replace(/\$(\d+)/g, (match, indexStr) => {
+           const origIndex = parseInt(indexStr) - 1;
+           if (params && params.length > origIndex) {
+             mysqlParams.push(params[origIndex]);
+           }
+           return '?';
+         });
+       } else {
+         mysqlParams = (params as any[]) || [];
+       }
        const [rows] = await connection.execute(mysqlText, mysqlParams);
        if (Array.isArray(rows)) {
          return { rows, rowCount: rows.length };

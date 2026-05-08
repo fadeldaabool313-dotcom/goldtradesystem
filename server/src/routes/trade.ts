@@ -112,43 +112,96 @@ router.post('/sell', authenticate, async (req: Request, res: Response): Promise<
 // POST /api/v1/trade/request-demo
 router.post('/request-demo', authenticate, async (req: Request, res: Response): Promise<void> => {
     try {
-        // Option B: Auto-demo generation (mock for now, usually calls broker API)
-        // In this demo, we just assign a pre-existing or generic login
-        const login = 12345678; // Random mock login
-        const password = "DemoPassword123";
-        const encryptedPassword = encrypt(password);
-        
-        // Check if user already has one
-        const existing = await query('SELECT id FROM demo_accounts WHERE user_id = ?', [req.user!.id]);
+        const { login, password, server } = req.body;
+
+        if (!login || !password || !server) {
+            res.status(400).json({ error: 'MT5 login, password, and server are required.' });
+            return;
+        }
+
+        const encryptedPassword = encrypt(String(password));
+
+        // Check if user already has an active account
+        const existing = await query('SELECT id FROM demo_accounts WHERE user_id = ? AND is_active = TRUE', [req.user!.id]);
         if (existing.rows.length > 0) {
             res.status(400).json({ error: 'Demo account already assigned.' });
             return;
         }
 
         await query(
-            'INSERT INTO demo_accounts (user_id, mt5_login, mt5_password) VALUES (?, ?, ?)',
-            [req.user!.id, login, encryptedPassword]
+            'INSERT INTO demo_accounts (user_id, mt5_login, mt5_password, server_name) VALUES (?, ?, ?, ?)',
+            [req.user!.id, parseInt(login), encryptedPassword, server]
         );
-        
-        res.status(201).json({ message: 'Demo account created successfully!', login });
+
+        res.status(201).json({ message: 'MT5 demo account linked successfully!', login });
     } catch (err) {
         console.error('Demo registration error:', err);
-        res.status(500).json({ error: 'Failed to create demo account' });
+        res.status(500).json({ error: 'Failed to link demo account' });
     }
 });
 
 // GET /api/v1/trade/demo-account
 router.get('/demo-account', authenticate, async (req: Request, res: Response): Promise<void> => {
     try {
-        console.log('[DEBUG] Fetching demo status for user id:', req.user?.id);
         const result = await query(
-            'SELECT mt5_login, server_name, balance, created_at FROM demo_accounts WHERE user_id = ? AND is_active = TRUE LIMIT 1',
+            'SELECT id, mt5_login, server_name, balance, created_at FROM demo_accounts WHERE user_id = ? AND is_active = TRUE LIMIT 1',
             [req.user!.id]
         );
         res.json(result.rows[0] || null);
     } catch (err) {
         console.error('Demo account fetch error:', err);
         res.status(500).json({ error: 'Failed to fetch demo account status' });
+    }
+});
+
+// GET /api/v1/trade/account-info
+router.get('/account-info', authenticate, async (req: Request, res: Response): Promise<void> => {
+    try {
+        const accountResult = await query(
+            'SELECT * FROM demo_accounts WHERE user_id = ? AND is_active = TRUE LIMIT 1',
+            [req.user!.id]
+        );
+        
+        if (accountResult.rows.length === 0) {
+            res.status(404).json({ error: 'No active demo account found' });
+            return;
+        }
+
+        const account = accountResult.rows[0];
+        const decryptedPassword = decrypt(account.mt5_password);
+
+        const bridgeRes = await axios.post("http://localhost:5001/account", {
+            login: account.mt5_login,
+            password: decryptedPassword,
+            server: account.server_name
+        });
+
+        res.json(bridgeRes.data);
+    } catch (err: any) {
+        console.error('Account info fetch error:', err.message);
+        res.status(500).json({ error: 'Failed to fetch real-time account info' });
+    }
+});
+
+// DELETE /api/v1/trade/demo-account  — disconnect/remove the demo account
+router.delete('/demo-account', authenticate, async (req: Request, res: Response): Promise<void> => {
+    try {
+        const existing = await query(
+            'SELECT id FROM demo_accounts WHERE user_id = ? AND is_active = TRUE LIMIT 1',
+            [req.user!.id]
+        );
+        if (existing.rows.length === 0) {
+            res.status(404).json({ error: 'No active demo account found.' });
+            return;
+        }
+        await query(
+            'UPDATE demo_accounts SET is_active = FALSE WHERE user_id = ? AND is_active = TRUE',
+            [req.user!.id]
+        );
+        res.json({ message: 'Demo account disconnected successfully.' });
+    } catch (err) {
+        console.error('Demo account disconnect error:', err);
+        res.status(500).json({ error: 'Failed to disconnect demo account' });
     }
 });
 

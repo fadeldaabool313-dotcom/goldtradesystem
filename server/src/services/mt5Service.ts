@@ -30,8 +30,9 @@ export function generateHistoricalCandles(count: number = 100, timeframe: number
   const candles: CandleData[] = [];
   let price = 2300 + Math.random() * 100;
   const now = Math.floor(Date.now() / 1000);
+  const currentBarTime = now - (now % timeframe);
 
-  for (let i = count; i > 0; i--) {
+  for (let i = count; i >= 1; i--) {
     const open = price;
     const volatility = 1.5 + Math.random() * 3;
     const high = open + Math.random() * volatility;
@@ -40,7 +41,7 @@ export function generateHistoricalCandles(count: number = 100, timeframe: number
     price = close;
 
     candles.push({
-      time: now - i * timeframe,
+      time: currentBarTime - i * timeframe,
       open: parseFloat(open.toFixed(2)),
       high: parseFloat(high.toFixed(2)),
       low: parseFloat(low.toFixed(2)),

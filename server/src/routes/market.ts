@@ -112,7 +112,7 @@ router.post('/reserve', authenticate, async (req: Request, res: Response): Promi
     const insertResult = await query(
       `INSERT INTO reservations (listing_id, buyer_id, seller_id, reserved_quantity_grams, premium_per_gram, notes, expires_at)
        VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      [listingId, req.user!.id, l.seller_id, quantityGrams, l.premium_per_gram, notes, expiresAt]
+      [listingId, req.user!.id, l.seller_id, quantityGrams, l.premium_per_gram, notes || null, expiresAt]
     );
 
     const selectResult = await query(`SELECT * FROM reservations WHERE id = ?`, [insertResult.insertId]);

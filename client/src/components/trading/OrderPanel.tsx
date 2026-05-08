@@ -24,8 +24,8 @@ export default function OrderPanel({ currentPrice, onOrderPlaced }: Props) {
       const endpoint = side === 'BUY' ? '/trade/buy' : '/trade/sell';
       await api.post(endpoint, {
         volume: parseFloat(volume),
-        takeProfit: tp ? parseFloat(tp) : undefined,
-        stopLoss: sl ? parseFloat(sl) : undefined,
+        tp: tp ? parseFloat(tp) : undefined,
+        sl: sl ? parseFloat(sl) : undefined,
       });
       toast.success(`${side} order executed on MT5!`);
       setTp(''); setSl(''); setPrice('');

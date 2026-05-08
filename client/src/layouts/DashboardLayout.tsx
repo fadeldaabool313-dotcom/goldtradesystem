@@ -14,6 +14,7 @@ import {
   User,
   Bell
 } from 'lucide-react';
+import toast from 'react-hot-toast';
 
 const navItems = [
   { to: '/dashboard', icon: LayoutDashboard, label: 'Trading Desk', end: true },
@@ -167,14 +168,20 @@ export default function DashboardLayout() {
               </Link>
             </div>
             
-            <button className="relative p-2 rounded-xl hover:bg-navy-700 text-slate-400 hover:text-white transition-colors">
+            <button 
+              onClick={() => toast('No new notifications', { icon: '🔔' })}
+              className="relative p-2 rounded-xl hover:bg-navy-700 text-slate-400 hover:text-white transition-colors"
+            >
               <Bell className="w-5 h-5" />
               <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-gold-400 shadow-[0_0_8px_rgba(250,204,21,0.8)]" />
             </button>
 
-            <div className="w-9 h-9 rounded-full bg-gradient-to-br from-gold-500 to-gold-600 flex items-center justify-center text-navy-950 font-bold text-sm">
+            <button 
+              onClick={() => toast.success(`Logged in as ${user?.firstName} ${user?.lastName}`)}
+              className="w-9 h-9 rounded-full bg-gradient-to-br from-gold-500 to-gold-600 flex items-center justify-center text-navy-950 font-bold text-sm transition-transform hover:scale-105"
+            >
               <User className="w-4 h-4" />
-            </div>
+            </button>
           </div>
         </header>
 
